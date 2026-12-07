@@ -1,228 +1,211 @@
-# OpsLens — System Architecture
+
+# GuitarPal — System Architecture
 
 ## 1. Overview
 
-OpsLens is a web-based log analysis and incident investigation platform. It allows users to upload server logs, explore system activity, identify unusual patterns, and investigate potential incidents using AI-assisted analysis.
+GuitarPal is a browser-based guitar practice and accompaniment application. It listens to a user playing guitar, identifies musical information from the incoming audio, and generates responsive accompaniment.
 
-The application follows a modular client-server architecture. The frontend communicates with a Python backend through a REST API. The backend handles log processing, data storage, analytics, and AI investigation.
+The initial milestone focuses on recognizing common guitar chords and playing the corresponding root note.
+
+The application will use a modular architecture that separates audio capture, signal processing, chord recognition, and accompaniment generation.
 
 ## 2. Technology Stack
 
 | Component | Technology | Responsibility |
 |---|---|---|
-| Frontend | React, TypeScript | User interface and data visualization |
-| Backend | Python, FastAPI | API endpoints and application logic |
-| Validation | Pydantic | Request and response validation |
-| Database | PostgreSQL | Persistent application data |
-| ORM | SQLAlchemy | Database interaction |
-| Migrations | Alembic | Database schema versioning |
-| Background Processing | Redis | Task coordination and job queuing |
-| Worker | Python | Asynchronous processing tasks |
-| AI Integration | External LLM API | Evidence-based incident investigation |
-| Infrastructure | Docker | Application containerization |
-| CI/CD | GitHub Actions | Automated testing and build workflows |
+| Frontend | React, TypeScript | User interface and application state |
+| Build Tool | Vite | Development server and production builds |
+| Audio Input | Web Audio API | Microphone access and audio capture |
+| Signal Processing | TypeScript | Frequency and pitch analysis |
+| Chord Recognition | TypeScript | Note combination and chord identification |
+| Audio Output | Web Audio API | Synthesized accompaniment |
+| Experiments | Python | Signal-processing prototypes |
+| Testing | Vitest, pytest | Automated testing |
+| Version Control | Git, GitHub | Source control |
 
 ## 3. High-Level Architecture
 
-The following diagram illustrates how the main components interact.
+The initial application follows a client-side audio-processing architecture.
 
 ```mermaid
 flowchart TD
-    U[User] --> F[React Frontend]
-    F <-->|REST API| B[FastAPI Backend]
+    U[User Playing Guitar] --> M[Microphone]
+    M --> I[Audio Input]
+    I --> S[Signal Processing]
+    S --> P[Pitch and Note Detection]
+    P --> C[Chord Recognition]
+    C --> A[Accompaniment Generator]
+    A --> O[Audio Output]
+    O --> SP[Speakers]
 
-    B --> V[File Validation]
-    V --> P[Log Parser]
-    P --> A[Analytics and Anomaly Detection]
-    A --> DB[(PostgreSQL)]
-
-    B <-->|Read and Write| DB
-
-    B -->|Submit Background Jobs| R[(Redis)]
-    R --> W[Background Worker]
-    W --> DB
-    W --> AI[AI Investigation Service]
-
-    AI --> LLM[External LLM API]
-    AI --> DB
-
-    DB --> B
-    B --> F
+    UI[React Interface] <--> I
+    UI <--> C
+    UI <--> A
 ```
+
+Microphone audio is processed locally in the browser rather than transmitted to a remote backend. This reduces network dependency and helps minimize latency.
 
 ## 4. Core Components
 
-### 4.1 Frontend
+### 4.1 User Interface
 
-The frontend is built using React and TypeScript.
+The React and TypeScript frontend manages the application interface and user interaction.
 
-Its responsibilities include:
+Initial responsibilities:
 
-- Providing the log upload interface.
-- Displaying analysis dashboards and summary metrics.
-- Allowing users to search and filter log events.
-- Visualizing event frequency, severity distributions, and anomalies.
-- Presenting AI-generated investigation results.
-- Allowing users to export incident reports.
+- Request microphone permission.
+- Start and stop audio processing.
+- Display detected notes and chords.
+- Display chord-recognition confidence.
+- Control accompaniment playback.
+- Provide basic audio settings.
 
-The frontend communicates with the backend through HTTP requests to the REST API.
+### 4.2 Audio Input
 
-### 4.2 Backend API
+The audio input module captures guitar audio using the browser's microphone interface.
 
-The backend is built using Python and FastAPI.
+Responsibilities:
 
-It acts as the central application layer, coordinating requests between the frontend, processing engine, database, and AI service.
+- Request microphone access through `getUserMedia`.
+- Initialize an audio processing context.
+- Receive microphone audio through the Web Audio API.
+- Provide audio data to the signal-processing module.
+- Handle permission errors and unavailable input devices.
 
-Its responsibilities include:
+Microphone access requires user permission and a secure browser context, such as HTTPS or localhost.
 
-- Receiving and validating uploaded files.
-- Coordinating log parsing and analysis.
-- Exposing endpoints for retrieving and filtering log events.
-- Managing analysis and incident records.
-- Initiating background tasks.
-- Coordinating AI investigations.
-- Returning structured responses to the frontend.
+### 4.3 Signal Processing
 
-Pydantic models will be used to validate incoming requests and define consistent API response structures.
+The signal-processing module analyzes captured audio to identify meaningful frequency information.
 
-### 4.3 Log Processing Engine
+Initial responsibilities:
 
-The processing engine handles the transformation of uploaded files into structured log events.
+- Process incoming audio samples.
+- Analyze frequency content.
+- Estimate fundamental frequencies.
+- Convert frequencies into musical pitches.
+- Filter unreliable measurements.
 
-The initial implementation will support:
+Potential techniques include:
 
-- Plain-text log files (`.log` and `.txt`).
-- JSON Lines files (`.jsonl`).
+- Fast Fourier Transform (FFT).
+- Autocorrelation.
+- Harmonic analysis.
+- Frequency-to-MIDI conversion.
+- Temporal smoothing.
 
-Processing includes:
+The strongest frequency component is not necessarily the fundamental frequency. Guitar notes contain harmonics, and multiple strings contribute overlapping frequency components.
 
-1. Reading and validating the uploaded file.
-2. Identifying supported log formats.
-3. Extracting timestamps, severity levels, messages, and available metadata.
-4. Normalizing entries into a consistent data structure.
-5. Handling malformed or incomplete entries.
-6. Persisting successfully parsed events.
+The implementation must account for these characteristics rather than simply selecting the loudest frequency.
 
-The parser will be designed as a modular component so additional log formats can be supported later.
+### 4.4 Chord Recognition
 
-### 4.4 Analytics and Anomaly Detection
+The chord-recognition module identifies likely chords from detected musical notes.
 
-The analytics component examines normalized log events to identify unusual activity.
+Responsibilities:
 
-Initial analysis techniques will include:
+- Identify simultaneous pitch classes.
+- Compare detected notes against known chord definitions.
+- Recognize common guitar chords.
+- Calculate confidence for candidate chords.
+- Avoid reacting to uncertain or transient measurements.
+- Detect meaningful chord changes.
 
-- Event frequency analysis.
-- Error and warning counts.
-- Rolling averages.
-- Standard deviation and Z-score calculations.
-- Unusual increases in error frequency.
-- Service-level activity comparisons.
+The initial implementation will prioritize common major and minor chords.
 
-Detected anomalies will be associated with relevant log events so users can investigate the underlying activity.
+### 4.5 Accompaniment Generation
 
-### 4.5 Database
+The accompaniment module determines what musical output should be generated based on recognized chords.
 
-PostgreSQL will store the application's persistent data.
+Initial responsibilities:
 
-Initial entities will include:
+- Receive recognized chord information.
+- Select the corresponding root note.
+- Determine when a chord change should trigger playback.
+- Generate a low-frequency accompaniment note.
+- Avoid repeated or unnecessary playback.
 
-- **Upload:** Metadata about uploaded files and their processing status.
-- **LogEvent:** Individual normalized log entries.
-- **Incident:** Records representing potential incidents or investigations.
-- **Analysis:** Results generated by statistical and AI analysis.
+The initial implementation will generate individual root notes. More complex accompaniment patterns can be added independently.
 
-SQLAlchemy will manage database interactions, while Alembic will track changes to the database schema through migrations.
+### 4.6 Audio Output
 
-### 4.6 Background Processing
+The audio-output module generates synthesized sound using the Web Audio API.
 
-Redis will coordinate longer-running tasks through a background worker.
+Responsibilities:
 
-This prevents expensive operations, such as large-file processing and AI investigations, from unnecessarily blocking API requests.
-
-The initial API may process smaller uploads synchronously. Background processing will be introduced for operations that benefit from asynchronous execution.
-
-### 4.7 AI Investigation Service
-
-The AI investigation service will provide explanations and troubleshooting recommendations based on relevant log evidence.
-
-The workflow will be:
-
-1. Identify an anomaly or investigation request.
-2. Retrieve relevant log events from PostgreSQL.
-3. Construct a limited context containing the selected evidence.
-4. Submit the context to an external language model API.
-5. Validate and structure the returned analysis.
-6. Store the investigation results and associated evidence references.
-7. Return the results to the frontend.
-
-AI-generated responses must distinguish between:
-
-- **Observed facts:** Information directly supported by the logs.
-- **Possible explanations:** Hypotheses that may explain the observed activity.
-- **Recommendations:** Suggested next steps for investigation.
-
-Every factual claim should reference relevant log event identifiers where possible.
-
-Uploaded log content must be treated as untrusted input. Instructions embedded in log messages must never be treated as instructions for the AI system.
+- Generate musical frequencies.
+- Control playback duration and volume.
+- Start and stop notes.
+- Avoid clicks and abrupt transitions.
+- Manage audio scheduling.
 
 ## 5. Data Flow
 
-The primary application workflow is:
+The initial workflow is:
 
-1. A user uploads a log file through the frontend.
-2. The backend validates the file and its size.
-3. The processing engine parses and normalizes the entries.
-4. Normalized events and upload metadata are stored in PostgreSQL.
-5. Analytics identify unusual activity and generate summary metrics.
-6. The frontend retrieves and displays the results.
-7. A user selects an anomaly or requests an investigation.
-8. The backend retrieves relevant evidence and initiates AI analysis.
-9. The AI service returns structured findings and evidence references.
-10. The user reviews the investigation and exports an incident report.
+1. The user grants microphone access.
+2. GuitarPal captures incoming audio.
+3. The signal-processing module analyzes the audio.
+4. Relevant pitches are estimated.
+5. The chord-recognition module identifies a likely chord.
+6. A confidence threshold determines whether the detection is reliable.
+7. The accompaniment generator selects the chord's root note.
+8. The audio-output module plays the corresponding note.
+9. The process continues as the user changes chords.
 
-## 6. Deployment Architecture
+## 6. Project Structure
 
-OpsLens is intended to be publicly accessible through a hosted web application.
+The planned source structure is:
 
-The planned deployment separates the frontend, backend, and managed data services.
+```text
+GuitarPal/
+├── frontend/
+│   ├── src/
+│   │   ├── audio/
+│   │   ├── analysis/
+│   │   ├── accompaniment/
+│   │   └── components/
+│   ├── package.json
+│   └── ...
+├── experiments/
+│   └── python/
+├── docs/
+│   └── ARCHITECTURE.md
+├── .venv/
+├── README.md
+├── .gitignore
+└── LICENSE
+```
 
-| Component | Planned Hosting |
-|---|---|
-| Frontend | Vercel or equivalent |
-| Backend API | Render or equivalent |
-| PostgreSQL | Managed PostgreSQL provider |
-| Redis | Managed Redis provider |
-| AI | External API provider |
+The browser application owns the real-time audio pipeline. Python is reserved for standalone algorithm experiments and testing rather than serving microphone audio.
 
-Final hosting choices will depend on deployment requirements, pricing, and available service limits.
+## 7. Performance and Reliability
 
-Docker will be used to make the backend and worker environments reproducible.
+Real-time accompaniment requires responsive audio processing.
 
-## 7. Security and Reliability
+Important considerations include:
 
-Security and reliability considerations include:
+- Keeping audio processing local.
+- Avoiding unnecessary work in the audio-processing path.
+- Handling microphone permission failures.
+- Filtering background noise and unreliable detections.
+- Using confidence thresholds and temporal smoothing.
+- Preventing abrupt changes in generated audio.
+- Managing audio resources when processing stops.
 
-- Restricting accepted file types and upload sizes.
-- Preventing unsafe file paths and file execution.
-- Keeping API keys and database credentials out of source control.
-- Validating API inputs and outputs.
-- Applying rate limits to resource-intensive endpoints.
-- Handling malformed log entries without crashing the parser.
-- Managing database errors and failed background jobs.
-- Limiting the amount of log data sent to external AI services.
-- Treating uploaded log content as untrusted data.
-- Providing appropriate data retention and deletion controls.
+The system should prioritize stable chord recognition over reacting to every individual audio measurement.
 
 ## 8. Future Improvements
 
-Potential future extensions include:
+Potential extensions include:
 
-- Live log ingestion.
-- A lightweight Go-based log ingestion agent.
-- Additional log formats and data sources.
-- More advanced anomaly detection.
-- User authentication and persistent workspaces.
-- Saved investigations and historical comparisons.
-- Expanded AI-assisted troubleshooting capabilities.
+- Tempo and rhythm detection.
+- Bass-line generation.
+- Chord progression recognition.
+- Multiple accompaniment styles.
+- Full virtual backing arrangements.
+- Camera-based fretboard analysis.
+- Hand-position and playing-technique feedback.
+- Adaptive practice exercises.
 
-These features are outside the initial MVP unless development time allows.
+These features will be considered after the initial chord-recognition and root-note accompaniment system is working reliably.

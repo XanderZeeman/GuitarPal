@@ -13,6 +13,9 @@ venv/
 node_modules/
 dist/
 
+# Vite
+*.local
+
 # IDE
 .vscode/
 .idea/
